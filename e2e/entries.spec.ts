@@ -156,4 +156,17 @@ test.describe("the Entries page", () => {
     await a.page.waitForURL(/\/web\/entries\/edit\?date=/);
     await expect(a.page.locator("input[name=weight]")).toHaveValue("190");
   });
+
+  test("lists every entry when the year takes several batches to read", async ({ guest }) => {
+    let a = await guest();
+    let year = today().getFullYear() - 1;
+    let dates = Array.from({ length: 50 }, (_, i) => dateString(new Date(year, 0, 1 + i * 3)));
+    await a.seed({
+      "user-settings": { earliestDate: dates[0], _rev: 0 },
+      ...Object.fromEntries(dates.map((date, i) => [date, { date, weight: 150 + i, _rev: 0 }])),
+    });
+
+    await a.goto(`/web/entries?year=${year}`);
+    await expect(a.page.locator("tbody tr td:first-child")).toHaveText([...dates].reverse());
+  });
 });

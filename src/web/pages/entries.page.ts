@@ -9,10 +9,6 @@ let {
   validation: { createPositiveNumber, maybe, validateObject },
 } = self.sw;
 
-interface WeightDataYear extends WeightData {
-  year: string;
-}
-
 function rowView(o: WeightData) {
   cleanWeightData(o);
   let { date, weight, bedtime, sleep, waist, comments } = o;
@@ -33,18 +29,14 @@ const entriesValidator = {
   year: maybe(createPositiveNumber("Query Year")),
 };
 
+// The table is read and sent this many days at a time, so the first rows show
+// while the rest of the year is still being read.
+const batchSize = 20;
+
 async function render(query: any) {
   let { year } = await validateObject(query, entriesValidator);
   year ??= new Date().getFullYear();
-  let data: WeightDataYear[] = [];
-  const [yearList, dataList] = await Promise.all([getYears(), getData(year)]);
-  const years = yearList.map((x) => "" + x);
-  for (let index = 0; index < dataList.data.length; index++) {
-    let d = <WeightDataYear>dataList.data[index];
-    if (!d) continue;
-    d.year = dataList.dates[index];
-    data.push(d);
-  }
+  const years = (await getYears()).map((x) => "" + x);
 
   return {
     year,
@@ -62,7 +54,7 @@ async function render(query: any) {
 <div class="overflow-auto">
     <table>
         <thead><tr><th><span class="char-10">Date</span></th><th>Weight</th><th>Bedtime</th><th>Hours Slept</th><th>Waist (cm)</th><th>Comments</th></tr></thead>
-        <tbody>${data.reverse().map(rowView)}</tbody>
+        <tbody>${rows(year)}</tbody>
     </table>
 </div>
 
@@ -70,7 +62,16 @@ async function render(query: any) {
   };
 }
 
-async function getData(year: number): Promise<TableData> {
+// rows gives the year's entries, newest first, reading batchSize days at a time.
+async function* rows(year: number) {
+  const dates = yearDates(year).reverse();
+  for (let i = 0; i < dates.length; i += batchSize) {
+    const data: (WeightData | undefined)[] = await getMany(dates.slice(i, i + batchSize));
+    yield data.filter((x): x is WeightData => !!x).map(rowView);
+  }
+}
+
+function yearDates(year: number): string[] {
   const start = new Date();
   start.setDate(1);
   start.setMonth(0);
@@ -78,9 +79,7 @@ async function getData(year: number): Promise<TableData> {
   const end = new Date(start);
   end.setMonth(11);
   end.setDate(31);
-  const dates = dateFill(start, end);
-  const data: WeightData[] = await getMany(dates);
-  return { dates, data };
+  return dateFill(start, end);
 }
 
 async function getYears(): Promise<number[]> {
@@ -110,11 +109,6 @@ const head = `
             opacity: 0.9;
         }
     </style>`;
-
-interface TableData {
-  dates: string[];
-  data: WeightData[];
-}
 
 const route: RoutePage = {
   async get({ query }) {
