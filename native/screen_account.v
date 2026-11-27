@@ -282,7 +282,7 @@ fn (mut app App) on_account_done(done AccountDone) {
 				app.register.message = done.error
 				return
 			}
-			// TrailBase requires email verification before login works.
+			// The server requires email verification before login works.
 			app.register.message = 'Registration received. Check your email for a verification link, then log in.'
 			app.register.password = gui.Input{}
 			app.register.repeat = gui.Input{}

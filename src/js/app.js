@@ -72,7 +72,7 @@
     }
 
     if (action.includes("/api/auth/v1/register")) {
-      // TrailBase requires email verification before login works. Don't
+      // The server requires email verification before login works. Don't
       // attempt auto-login — direct the user to check their email.
       writeMessage("Registration received. Check your email for a verification link, then log in.");
       return;

@@ -3,7 +3,7 @@ module core
 import json2
 
 // The record shapes match what the web client stores and syncs, so both
-// clients can share the same TrailBase data. Like the web client, 0 and ''
+// clients can share the same ImageBase data. Like the web client, 0 and ''
 // mean "not set" and are left out of the JSON.
 
 pub const user_settings_key = 'user-settings'

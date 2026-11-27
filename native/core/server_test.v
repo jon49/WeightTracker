@@ -3,7 +3,7 @@ module core
 import os
 import rand
 
-// The account calls against a real, throwaway TrailBase. Skipped unless
+// The account calls against a real, throwaway ImageBase server. Skipped unless
 // WEIGHT_TEST_SERVER and WEIGHT_TEST_DB are set; tasks/test-native-server.sh
 // starts the server and sets them (as ../soccer/native/core/server_test.v).
 
@@ -24,7 +24,7 @@ fn sql(query string) string {
 fn new_user(server string) !&Store {
 	email := 'native-${rand.ulid().to_lower()}@example.com'
 	register(server, email, test_password, test_password)!
-	sql("PRAGMA ignore_check_constraints = ON; UPDATE _user SET email = unverified_email, unverified_email = NULL WHERE unverified_email = '${email}';")
+	sql("UPDATE _user SET email = unverified_email, unverified_email = NULL WHERE unverified_email = '${email}';")
 	return device(server, email)
 }
 

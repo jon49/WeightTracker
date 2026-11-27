@@ -7,7 +7,7 @@ const {
   syncQueue: { afterSync },
 } = self.sw;
 
-const SYNC_URL = "/api/data/weight";
+const SYNC_URL = "/api/data";
 const REFRESH_URL = "/api/auth/v1/refresh";
 
 // sync runs one sync at a time, and none while an account is being deleted
@@ -178,7 +178,7 @@ function postSync(body: PostData, authToken: string) {
   });
 }
 
-// withAuth sends a request with the auth token. TrailBase's auth token may be
+// withAuth sends a request with the auth token. The auth token may be
 // stale (1h TTL by default), so on a 401 it refreshes the token once, saves
 // it, and sends the request again.
 export async function withAuth(

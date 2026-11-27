@@ -3,7 +3,7 @@
 A native client for the weight tracker, written in [V](https://vlang.io). It
 does what the web app does (entries, the entry form with bedtime and wake up,
 stats and charts, user settings, light and dark themes) and works offline. It
-syncs with the same TrailBase backend, so the web and native clients share
+syncs with the same ImageBase backend, so the web and native clients share
 data.
 
 It builds and runs on Linux and Android. Windows and macOS type-check and
@@ -18,7 +18,7 @@ make build        # optimized ./weight
 make install      # ./weight to ~/.local/bin, plus a launcher and icon
 make uninstall    # remove them again (your data in ~/.local/share/weight stays)
 make test         # unit tests for core/ (dates, stats, charts, storage, sync)
-../tasks/test-native-server.sh  # also against a throwaway TrailBase (deleting an account)
+../tasks/test-native-server.sh  # also against a throwaway ImageBase server (deleting an account)
 make check        # type-check and generate C for Linux, Windows and macOS
 make android      # ./weight.apk (needs the Android SDK, NDK and vab)
 make install-apk  # install it on the connected phone or emulator
@@ -65,7 +65,7 @@ gui/              a small immediate-mode toolkit on gg: buttons, text fields, dr
                   scrolling both ways, mouse, touch and keyboard. It knows
                   nothing about the app.
 core/             no GUI imports: models, dates, stats and charts, the JSON store,
-                  and the TrailBase sync client
+                  and the ImageBase sync client
 fonts/           DejaVu Sans, embedded in the binary so text looks the same everywhere
 ```
 
@@ -81,8 +81,8 @@ run on macOS, Windows, iOS and Android.
   Override with `--data-dir` or `$WEIGHT_DATA_DIR`. Every change rewrites the
   file atomically. Login tokens are kept separately in `auth.json` (mode 0600).
 - Records use the web client's shape and keys (`YYYY-MM-DD`, `user-settings`).
-  Sync uses the same `POST /api/data/weight` last-write-wins protocol and
-  TrailBase's `/api/auth/v1/{login,refresh,logout,delete}`.
+  Sync uses the same `POST /api/data` last-write-wins protocol and
+  ImageBase's `/api/auth/v1/{login,refresh,logout,delete}`.
 - Sync runs only on demand (the ↻ button, Ctrl+R, or Settings' Sync now),
   never on its own: not at startup, after an edit, on regaining focus, or
   after logging in. Settings shows how many changes are waiting. Edits made
