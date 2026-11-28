@@ -1,34 +1,34 @@
-import type { UserSettings, Settings } from "../../server/db.js";
-import type { RoutePage, RoutePostHandler } from "@jon49/sw/routes.middleware.js";
-import { deleteAccount } from "../../server/account.js";
-
-const {
-  db,
-  globalDb,
-  html,
-  layout,
-  page: { loginView },
-  utils: { formatNumber },
-  validation: { createDateString, createTimeString, createPositiveNumber, maybe, validateObject },
-} = self.sw;
+import html from "html-template-tag-stream";
+import type { Actions, Page } from "@jon49/web/app/page.js";
+import { replace } from "@jon49/web/app/dom.js";
+import { refresh } from "@jon49/web/app/router.js";
+import {
+  createDateString,
+  createPositiveNumber,
+  createTimeString,
+  maybe,
+} from "@jon49/sw/validation.js";
+import { validateObject } from "promise-validation";
+import { loginView } from "../../app/layout.js";
+import { call } from "../../app/worker.js";
+import * as db from "../../data/db.js";
+import type { UserSettings } from "../../data/db.js";
+import globalDb from "../../data/global-model.js";
+import { formatNumber } from "../../js/utils.js";
 
 async function render() {
-  let [userSettings, settings, loggedIn] = await Promise.all([
+  let [userSettings, loggedIn] = await Promise.all([
     db.get("user-settings"),
-    db.get("settings"),
     globalDb.isLoggedIn(),
   ]);
   let { earliestDate, height, goalWeight, bedtime } = userSettings ?? <UserSettings>{};
-  settings = settings ?? ({} as Settings);
 
   return html`
 <h2>User Settings</h2>
 
-<form method=post action="?handler=clearData" target=htmz>
-<button>Clear All Data</button>
-</form>
+<p><button type=button _click=clearData>Clear All Data</button></p>
 
-<form method=post action="?handler=userSettings" onchange="this.submit()" target=htmz>
+<form _change=userSettings _submit=userSettings>
     <input name=earliestDate type=hidden value="${earliestDate}">
     <div class=grid>
         <label>Height (inches):
@@ -64,15 +64,14 @@ function accountView(loggedIn: boolean) {
         Other devices you use this app on keep their own copy of your data. They are logged out the next
         time they sync, but you'll need to remove the data on each of them yourself.
       </p>
-      <form method="post" action="?handler=deleteAccount" target="htmz">
-        <button
-          class="danger"
-          data-confirm="Delete your account and all of its data? This can't be undone. Other devices keep their copy until you remove it there."
-          _click="confirm"
-        >
-          Delete account
-        </button>
-      </form>
+      <button
+        type="button"
+        class="danger"
+        data-confirm="Delete your account and all of its data? This can't be undone. Other devices keep their copy until you remove it there."
+        _click="confirm deleteAccount"
+      >
+        Delete account
+      </button>
     </section>
   `;
 }
@@ -84,7 +83,7 @@ const userSettingsValidator = {
   bedtime: maybe(createTimeString("Bedtime")),
 };
 
-const postHandlers: RoutePostHandler = {
+const actions: Actions = {
   async userSettings({ data }) {
     let o = await validateObject(data, userSettingsValidator);
     let original = await db.get("user-settings");
@@ -94,42 +93,34 @@ const postHandlers: RoutePostHandler = {
     // Without a _rev, db.set does not mark the settings for sync.
     original._rev ??= 0;
     await db.set("user-settings", { ...original, ...o });
-    return { status: 200 };
   },
 
-  // A thrown message shows as a toast.
   async deleteAccount() {
-    let status = await deleteAccount();
+    let status = await call("deleteAccount");
     if (status === 401) {
-      throw "Log in again, then delete your account.";
+      return "Log in again, then delete your account.";
     }
     if (status === 0) {
-      throw "You appear to be offline. Connect to the internet and try again.";
+      return "You appear to be offline. Connect to the internet and try again.";
     }
     if (status < 200 || status >= 300) {
-      throw `Could not delete your account (status ${status}).`;
+      return `Could not delete your account (status ${status}).`;
     }
-    return {
-      status: 200,
-      body: html`${accountView(false)}${loginView()}`,
-      message: "Your account and its data were deleted.",
-    };
+    await replace(accountView(false), loginView());
+    return "Your account and its data were deleted.";
   },
 
+  // Everything on this device goes, and the page shows it (drawn after this
+  // action).
   async clearData() {
-    await db.clear();
-    return { status: 200 };
+    await call("clearData");
+    refresh();
   },
 };
 
-const route: RoutePage = {
-  async get() {
-    return layout({
-      main: await render(),
-      title: "User Settings",
-    });
+export default {
+  async render() {
+    return { title: "User Settings", main: await render() };
   },
-  post: postHandlers,
-};
-
-export default route;
+  actions,
+} satisfies Page;

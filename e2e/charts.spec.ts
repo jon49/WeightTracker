@@ -93,10 +93,15 @@ test.describe("the Charts page", () => {
       "—",
       "170.00",
     ]);
-    // The chart styles are a stylesheet of their own.
+    // The chart styles are a stylesheet of their own, which the Charts page
+    // brings (its <style> in development, a <link> in a build).
     expect(
       await a.page.evaluate(() =>
-        Array.from(document.styleSheets).some((x) => x.href?.includes("/web/css/charts")),
+        Array.from(document.styleSheets).some((x) =>
+          Array.from(x.cssRules).some(
+            (r) => r instanceof CSSStyleRule && r.selectorText === ".stats",
+          ),
+        ),
       ),
     ).toBe(true);
   });

@@ -4,7 +4,7 @@
 # Production runs the static files behind NGINX with ImageBase upstream — this
 # script reproduces that topology locally:
 #
-#   1. Build the static bundle into ./server/public via the @jon49/sw tooling.
+#   1. Build the static bundle into ./server/public with Vite.
 #   2. Start weight's ImageBase server from ../ImageBase on :4001 (background),
 #      with its own data dir, ../ImageBase/data/weight.
 #   3. Run a tiny Node reverse proxy on :8008 that serves ./server/public for
@@ -16,12 +16,9 @@
 #
 # Stop with Ctrl-C; both background processes are terminated via trap.
 #
-# Hashed asset names: the static HTML (the auth pages, outside the service
-# worker) gets hashed names written in by the build, and pages inside the
-# service worker have their unhashed names rewritten by it. So the static
-# server, like NGINX in production, needs no rewrite of its own. A URL inside
-# a CSS or JS file (@import, url()) isn't rewritten outside the service
-# worker, so every page links base.css itself, before app.css.
+# Every page of the app (/web/entries, /web/charts?...) is the app shell,
+# /web/index.html, which draws the page itself; the static server answers
+# them with it, as the service worker and NGINX do.
 
 set -euo pipefail
 
@@ -35,8 +32,7 @@ api_port=4001
 
 if [[ "${1:-}" == "--rebuild" || ! -d "$public_dir" ]]; then
     echo "Building static bundle into $public_dir ..."
-    (cd "$repo_root" && npx tsx ./node_modules/@jon49/sw/bin/start.ts \
-        --env=prod --target="$public_dir")
+    (cd "$repo_root" && npx vite build --outDir ../server/public)
 fi
 
 cleanup() {
@@ -85,6 +81,8 @@ function proxy(req, res) {
 function serveStatic(req, res) {
   let urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
   if (urlPath.includes("..")) { res.writeHead(400); return res.end("bad path"); }
+  // A page of the app: the app shell.
+  if (urlPath.startsWith("/web/") && path.extname(urlPath) === "") urlPath = "/web/index.html";
   let filePath = path.join(root, urlPath);
   fs.stat(filePath, (err, stat) => {
     if (!err && stat.isDirectory()) filePath = path.join(filePath, "index.html");

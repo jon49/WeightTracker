@@ -1,4 +1,4 @@
-import type { WeightData } from "../server/db.js";
+import type { WeightData } from "../data/db.js";
 
 export function cleanWeightData(data: WeightData) {
   let nil = undefined;

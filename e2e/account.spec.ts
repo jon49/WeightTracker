@@ -34,13 +34,8 @@ test.describe("deleting your account", () => {
   test("keeps the theme this device was set to", async ({ newUser }) => {
     let a = await newUser("a");
     await a.goto("/web/user-settings/edit");
-    await a.page.evaluate(() =>
-      fetch("/web/api/settings?handler=theme", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "theme=dark",
-      }),
-    );
+    await a.press("#theme button:visible");
+    expect(await a.idb("settings")).toMatchObject({ theme: "dark" });
     await a.deleteAccount();
     expect(await a.idb("settings")).toMatchObject({ theme: "dark" });
   });
@@ -123,7 +118,7 @@ test.describe("deleting your account", () => {
       await route.continue();
     });
 
-    // The sync runs in the sync page's code, the delete in User Settings'.
+    // Both run in the service worker, which every page shares.
     a.sync().catch(() => {}); // the page navigates away before it answers
     await expect.poll(() => syncHeld).toBe(true);
     expect(await a.deleteAccount()).toEqual(["Your account and its data were deleted."]);

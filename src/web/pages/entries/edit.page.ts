@@ -1,22 +1,21 @@
-import type { WeightData } from "../../server/db.js";
-import type { RouteGetHandler, RoutePage, RoutePostHandler } from "@jon49/sw/routes.middleware.js";
-
-let {
-  db,
-  html,
-  layout,
-  utils: { cleanWeightData, dateToString, round },
-  validation: {
-    createDateString,
-    createPositiveNumber,
-    createPositiveWholeNumber,
-    createStringInfinity,
-    createTimeString,
-    maybe,
-    reject,
-    validateObject,
-  },
-} = self.sw;
+import html from "html-template-tag-stream";
+import type { Actions, Page } from "@jon49/web/app/page.js";
+import { replace } from "@jon49/web/app/dom.js";
+import { navigate } from "@jon49/web/app/router.js";
+import {
+  createDateString,
+  createPositiveNumber,
+  createPositiveWholeNumber,
+  createStringInfinity,
+  createTimeString,
+  maybe,
+  reject,
+} from "@jon49/sw/validation.js";
+import { validateObject } from "promise-validation";
+import * as db from "../../data/db.js";
+import type { WeightData } from "../../data/db.js";
+import { cleanWeightData, dateToString, round } from "../../js/utils.js";
+import "../../js/elastic-textarea.js";
 
 const dateValidator = {
   date: createDateString("Date"),
@@ -36,20 +35,16 @@ async function render(query: any) {
     }
     date = dateToString(d);
   }
-  let data = <WeightData>await db.get<WeightData | undefined>(date) ?? { date };
+  let data = (await db.get<WeightData | undefined>(date)) ?? <WeightData>{ date };
 
   return html`
 <h2>Edit Entry</h2>
-<form
-    action="/web/entries/edit"
-    onchange="this.submit()">
+<form _change=openDate>
     <label>Date
     <input name=date type=date required value="${date}"></label>
 </form>
 
 ${getEntryForm(data)}
-
-<script src="/web/js/elastic-textarea.js" defer></script>
 `;
 }
 
@@ -58,7 +53,7 @@ function getEntryForm(o: WeightData) {
   let { date, bedtime, sleep, weight, waist, comments, _rev } = o;
   return html`
 
-<form id=entryForm method=post target="htmz" onchange="this.submit()">
+<form id=entryForm _change=save _submit=save>
 
 <input name=date type=hidden value=${date}>
 <input name=_rev type=hidden value=${_rev}>
@@ -91,10 +86,12 @@ function getWakeUp(bedtime: string | undefined, sleep: number | undefined) {
     ? null
     : !sleep
       ? html`
-          <button id="wake-up" class="h-fit-content self-center" formaction="?handler=wakeUp">Wake Up</button>
+          <button id="wake-up" type="button" class="h-fit-content self-center" _click="wakeUp">
+            Wake Up
+          </button>
         `
       : html`
-        <label hz-target="#wake-up">Hours Slept
+        <label>Hours Slept
             <input id=wake-up-time name=sleep type=number step=any value="${sleep}">
         </label>`;
 }
@@ -102,7 +99,7 @@ function getWakeUp(bedtime: string | undefined, sleep: number | undefined) {
 function getBedtime(bedtime: string | undefined) {
   if (!bedtime) {
     return html`
-      <button formaction="?handler=startSleep">Bedtime</button>
+      <button type="button" _click="startSleep">Bedtime</button>
     `;
   }
   return html`
@@ -122,8 +119,15 @@ const weightDataValidator = {
   _rev: createPositiveWholeNumber("Revision"),
 };
 
-const postHandlers: RoutePostHandler = {
-  async post({ data }) {
+const actions: Actions = {
+  // The date field opens that day.
+  openDate({ data }) {
+    if (data.date) navigate(`/web/entries/edit?date=${data.date}`);
+  },
+
+  // Each field is saved as it changes. The form isn't drawn again, so the
+  // field being typed in next keeps its place.
+  async save({ data }) {
     let o = await validateObject(data, weightDataValidator);
 
     cleanWeightData(o);
@@ -142,8 +146,6 @@ const postHandlers: RoutePostHandler = {
       },
       shouldSyncUserSettings,
     );
-
-    return getEntryForm(o);
   },
 
   async startSleep({ data }) {
@@ -157,8 +159,7 @@ const postHandlers: RoutePostHandler = {
     dbData.bedtime = now;
     cleanWeightData(dbData);
     await db.set(dbData.date, dbData);
-
-    return getEntryForm(dbData);
+    await replace(getEntryForm(dbData));
   },
 
   async wakeUp({ data }) {
@@ -178,28 +179,13 @@ const postHandlers: RoutePostHandler = {
     }
     cleanWeightData(o);
     await db.set(o.date, o);
-    return getWakeUp(o.bedtime, o.sleep);
+    await replace(getEntryForm(o));
   },
 };
 
-const getHandlers: RouteGetHandler = {
-  async get({ query, req }) {
-    if (req.headers.get("HF-Request") === "true") {
-      let { date } = await validateObject(query, dateValidator);
-      let data = (await db.get<WeightData | undefined>(date)) ?? { date, _rev: 0 };
-      return getEntryForm(data);
-    }
-
-    return layout({
-      main: await render(query),
-      title: "Edit Entry",
-    });
+export default {
+  async render({ query }) {
+    return { title: "Edit Entry", main: await render(query) };
   },
-};
-
-const routes: RoutePage = {
-  get: getHandlers,
-  post: postHandlers,
-};
-
-export default routes;
+  actions,
+} satisfies Page;

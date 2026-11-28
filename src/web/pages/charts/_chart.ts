@@ -1,6 +1,5 @@
+import html from "html-template-tag-stream";
 import type { ChartData } from "../../js/charts/_chart-model.js";
-
-const { html } = self.sw;
 
 // chartHtml is a chart's section: its data, which the charts page script
 // (js/charts/_chart-view.ts) draws on the canvas, the fields for the part
@@ -9,7 +8,7 @@ export function chartHtml(id: string, title: string, data: ChartData | undefined
   const head = html`
     <header class=chart-head>
       <h3>${title}</h3>
-      <button type=button class=chart-close aria-label="Close the ${title} chart">&times;</button>
+      <button type=button class=chart-close _click=closeChart aria-label="Close the ${title} chart">&times;</button>
     </header>`;
   if (!data) {
     return html`

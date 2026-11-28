@@ -1,16 +1,14 @@
-import { RoutePage } from "@jon49/sw/routes.middleware.js";
+import html from "html-template-tag-stream";
+import type { Page } from "@jon49/web/app/page.js";
 
-let { html, layout } = self.sw;
-
-const route: RoutePage = {
-  get: async () => {
-    return layout({
+// /web/ goes on to today's entry.
+export default {
+  async render() {
+    return {
+      title: "Weight Tracking",
       main: html`
         <i _load="redirect" data-url="/web/entries/edit">Redirecting...</i>
       `,
-      title: "Weight Tracking",
-    });
+    };
   },
-};
-
-export default route;
+} satisfies Page;

@@ -1,13 +1,9 @@
-import { WeightData } from "../server/db.js";
-import { RoutePage } from "@jon49/sw/routes.middleware.js";
-
-let {
-  html,
-  layout,
-  db: { get, getMany },
-  utils: { dateFill, dateToString, cleanWeightData },
-  validation: { createPositiveNumber, maybe, validateObject },
-} = self.sw;
+import html from "html-template-tag-stream";
+import type { Page } from "@jon49/web/app/page.js";
+import { createPositiveNumber, maybe } from "@jon49/sw/validation.js";
+import { validateObject } from "promise-validation";
+import { get, getMany, type WeightData } from "../data/db.js";
+import { cleanWeightData, dateFill, dateToString } from "../js/utils.js";
 
 function rowView(o: WeightData) {
   cleanWeightData(o);
@@ -29,17 +25,15 @@ const entriesValidator = {
   year: maybe(createPositiveNumber("Query Year")),
 };
 
-// The table is read and sent this many days at a time, so the first rows show
-// while the rest of the year is still being read.
-const batchSize = 20;
-
 async function render(query: any) {
   let { year } = await validateObject(query, entriesValidator);
   year ??= new Date().getFullYear();
   const years = (await getYears()).map((x) => "" + x);
+  // The year's entries, newest first, in one read.
+  const values: (WeightData | undefined)[] = await getMany(yearDates(year).reverse());
 
   return {
-    year,
+    title: `Entries — ${year}`,
     main: html`
 <h2 id="top">Entries — ${year}</h2>
 
@@ -52,23 +46,14 @@ async function render(query: any) {
 </div>
 
 <div class="overflow-auto">
-    <table>
+    <table class=entries>
         <thead><tr><th><span class="char-10">Date</span></th><th>Weight</th><th>Bedtime</th><th>Hours Slept</th><th>Waist (cm)</th><th>Comments</th></tr></thead>
-        <tbody>${rows(year)}</tbody>
+        <tbody>${values.filter((x): x is WeightData => !!x).map(rowView)}</tbody>
     </table>
 </div>
 
-<a href="#" class="back-to-top nc-button" role="button" style="opacity:0.75;">Back to Top</a>`,
+<a href="#top" class="back-to-top nc-button" role="button">Back to Top</a>`,
   };
-}
-
-// rows gives the year's entries, newest first, reading batchSize days at a time.
-async function* rows(year: number) {
-  const dates = yearDates(year).reverse();
-  for (let i = 0; i < dates.length; i += batchSize) {
-    const data: (WeightData | undefined)[] = await getMany(dates.slice(i, i + batchSize));
-    yield data.filter((x): x is WeightData => !!x).map(rowView);
-  }
 }
 
 function yearDates(year: number): string[] {
@@ -97,28 +82,6 @@ function cleanBedtime(bedtime: string | undefined) {
   return html`${time.slice(0, time.lastIndexOf(":"))}&nbsp;${time.slice(-2)}`;
 }
 
-const head = `
-    <style>
-        tr > td:nth-child(3) {
-            text-align: right;
-        }
-        .back-to-top {
-            position: fixed;
-            z-index: 1000;
-            bottom: 1em;
-            opacity: 0.9;
-        }
-    </style>`;
-
-const route: RoutePage = {
-  async get({ query }) {
-    let { year, main } = await render(query);
-    return layout({
-      main,
-      head,
-      title: `Entries — ${year}`,
-    });
-  },
-};
-
-export default route;
+export default {
+  render: ({ query }) => render(query),
+} satisfies Page;

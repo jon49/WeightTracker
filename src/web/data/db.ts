@@ -1,5 +1,8 @@
 import { get as get1, getMany, setMany, set as set1, update as update1, clear } from "idb-keyval";
-import { Theme } from "../api/settings.page.js";
+
+// What the header's theme button saved; "neither" (or nothing) follows the
+// system's.
+export type Theme = "dark" | "light" | "neither";
 
 const get: DBGet = get1;
 
@@ -13,6 +16,8 @@ function updatedId(key: unknown): string | number {
 
 const _updated = async (key: IDBValidKey) => {
   await update1("updated", (val?: Updated) => (val || new Set()).add(updatedId(key)));
+  // In a page, something new to sync: the header's count follows it.
+  if (typeof document !== "undefined") document.dispatchEvent(new Event("db:changed"));
 };
 
 function set<K extends keyof DBAccessors>(

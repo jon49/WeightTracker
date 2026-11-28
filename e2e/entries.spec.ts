@@ -13,12 +13,13 @@ test.describe("the Entry page", () => {
     await a.saveField("input[name=waist]", "90");
     await a.saveField("textarea[name=comments]", "first\nsecond");
 
-    // A form sends a textarea's line breaks as CRLF.
+    // The page reads the form itself, so the textarea's line breaks stay LF
+    // (a form post sent them as CRLF).
     expect(await a.idb(date)).toEqual({
       date,
       weight: 180.4,
       waist: 90,
-      comments: "first\r\nsecond",
+      comments: "first\nsecond",
       _rev: 0,
     });
     expect(await a.idb("user-settings")).toMatchObject({ earliestDate: date, _rev: 0 });

@@ -1,5 +1,5 @@
-import { Theme } from "../api/settings.page.js";
-import { Settings, Updated, get, getMany, set, update } from "./db.js";
+import { isLoggedIn, setLoggedIn } from "@jon49/sw/auth.js";
+import { Settings, Theme, Updated, get, getMany, update } from "./db.js";
 
 function parseKey(key: unknown): string | number {
   return typeof key === "string" && key.startsWith("[")
@@ -11,12 +11,6 @@ const settingDefaults: Settings = {
   lastSyncedId: 0,
   theme: "neither",
 };
-
-export interface AuthTokens {
-  auth_token: string;
-  refresh_token: string;
-  csrf_token?: string;
-}
 
 function pendingKeys(updated: Updated | undefined): (string | number)[] {
   return Array.from(updated ?? new Set()).map(parseKey);
@@ -46,50 +40,20 @@ class GlobalDB {
     };
   }
 
-  async setLoggedIn(loggedIn: boolean): Promise<void> {
-    await set("loggedIn", loggedIn, false);
-    if (!loggedIn) {
-      await this.clearAuthTokens();
-    }
-  }
-
-  async isLoggedIn(): Promise<boolean> {
-    let [loggedIn, authToken] = await getMany(["loggedIn", "auth_token"]);
-    return !!(loggedIn || authToken);
-  }
-
-  async authTokens(): Promise<AuthTokens | undefined> {
-    let [auth_token, refresh_token, csrf_token] = await getMany<string | undefined>([
-      "auth_token",
-      "refresh_token",
-      "csrf_token",
-    ]);
-    if (!auth_token) return;
-    return { auth_token, refresh_token: refresh_token ?? "", csrf_token };
-  }
-
-  async setAuthTokens(tokens: AuthTokens): Promise<void> {
-    await Promise.all([
-      set("auth_token", tokens.auth_token, false),
-      set("refresh_token", tokens.refresh_token, false),
-      tokens.csrf_token != null ? set("csrf_token", tokens.csrf_token, false) : Promise.resolve(),
-      set("loggedIn", true, false),
-    ]);
-  }
-
-  async clearAuthTokens(): Promise<void> {
-    await Promise.all([
-      set("auth_token", null, false),
-      set("refresh_token", null, false),
-      set("csrf_token", null, false),
-    ]);
-  }
+  // The login tokens: @jon49/sw/auth.js.
+  setLoggedIn = setLoggedIn;
+  isLoggedIn = isLoggedIn;
 
   async settings(): Promise<Settings> {
     return { ...settingDefaults, ...((await get("settings")) ?? {}) };
   }
 
   async setTheme(theme: Theme): Promise<void> {
+    // A copy the app shell (web/index.html) reads before the first draw.
+    try {
+      if (theme === "dark" || theme === "light") localStorage.setItem("theme", theme);
+      else localStorage.removeItem("theme");
+    } catch {}
     await update("settings", (v) => ({ ...(v ?? settingDefaults), theme }), { sync: false });
   }
 }

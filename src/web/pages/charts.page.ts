@@ -1,36 +1,35 @@
-import type { ChartSettings, UserSettings, WeightData } from "../server/db.js";
-import type { RouteGetHandler, RoutePage, RoutePostHandler } from "@jon49/sw/routes.middleware.js";
-import { chartHtml } from "./charts/_chart.js";
+import html from "html-template-tag-stream";
+import type { Actions, Page } from "@jon49/web/app/page.js";
+import { prepend, replace } from "@jon49/web/app/dom.js";
+import { durationUnits, get, getMany, set } from "../data/db.js";
+import type { ChartSettings, UserSettings, WeightData } from "../data/db.js";
+import {
+  bedtimeSuccess,
+  estimateWeeksToGo,
+  getGoalWeight,
+  getStartDate,
+  getWeeklyData,
+  timeToNumber,
+} from "../js/charts-shared.js";
 import type { ChartData } from "../js/charts/_chart-model.js";
-
-let {
-  charts: {
-    bedtimeSuccess,
-    estimateWeeksToGo,
-    getGoalWeight,
-    getStartDate,
-    getWeeklyData,
-    timeToNumber,
-  },
-  db: { durationUnits, get, getMany, set },
-  html,
-  layout,
-  utils: {
-    avg,
-    dateAdd,
-    dateFill,
-    dateToString,
-    formatNumber,
-    getPreviousDay,
-    isNil,
-    isSelected,
-    parseDate,
-    round,
-    setDefaults,
-    stdev,
-    toNumber,
-  },
-} = self.sw;
+import { mount } from "../js/charts/_chart-view.js";
+import {
+  avg,
+  dateAdd,
+  dateFill,
+  dateToString,
+  formatNumber,
+  getPreviousDay,
+  isNil,
+  isSelected,
+  parseDate,
+  round,
+  setDefaults,
+  stdev,
+  toNumber,
+} from "../js/utils.js";
+import { chartHtml } from "./charts/_chart.js";
+import "../css/charts.css";
 
 async function getChartSettings() {
   let rawChartSettings = await get("chart-settings");
@@ -76,11 +75,6 @@ const blue = "#6391ff";
 const darkGreen = "#00c800";
 const orange = "#ff9f40";
 
-// chartResponse puts the chart above the ones already open.
-function chartResponse(id: string, title: string, data?: ChartData) {
-  return html`<template hz-target="#charts-location" hz-swap="prepend">${chartHtml(id, title, data)}</template>`;
-}
-
 // stats lists the stats cards in the order the native client shows them.
 const stats = (s: StatsData): [string, string | undefined][] => [
   ["Weight", s.weight],
@@ -109,7 +103,7 @@ const statsHtml = (statsData: StatsData) => html`
 function periodHtml(chartSettings: ChartSettings) {
   const selected = isSelected(chartSettings.durationUnit);
   return html`
-<form id=chart-period class=chart-period method=post action="?handler=period" target=htmz onchange="this.submit()">
+<form id=chart-period class=chart-period _change=period _submit=period>
     <input name=duration type=number min=0 step=any required aria-label="Chart period"
         value="${formatNumber(chartSettings.duration)}">
     <select name=durationUnit aria-label="Chart period unit">
@@ -275,12 +269,10 @@ ${statsHtml(statsData)}
 ${periodHtml(chartSettings)}
 
 <div id=create-chart class="flex m-1">
-    <a id=history-chart-btn class="nc-button outline" role=button aria-pressed=false data-chart-id=history-chart target=htmz href="?handler=historyChart">History</a>
-    <a id=avg-chart-btn class="nc-button outline" role=button aria-pressed=false data-chart-id=average-chart target=htmz href="?handler=averageChart">Average</a>
-    <a id=histogram-chart-btn class="nc-button outline" role=button aria-pressed=false data-chart-id=histogram-chart target=htmz href="?handler=histogramChart">Histogram</a>
-    <a id=bedtime-chart-btn class="nc-button outline" role=button aria-pressed=false data-chart-id=bedtime-chart target=htmz href="?handler=bedtimeChart">Bedtime</a>
-    <a id=sleep-chart-btn class="nc-button outline" role=button aria-pressed=false data-chart-id=sleep-chart target=htmz href="?handler=sleepChart">Sleep</a>
-    <a id=rate-chart-btn class="nc-button outline" role=button aria-pressed=false data-chart-id=rate-chart target=htmz href="?handler=rateChart">Rate</a>
+    ${charts.map(
+      (x) =>
+        html`<button type=button id=${x.button} class="nc-button outline" aria-pressed=false data-chart-id=${x.id} _click=toggleChart>${x.title}</button>`,
+    )}
 </div>
 
 <div id=charts-location></div>
@@ -345,101 +337,119 @@ interface StatsData {
   weight: string | undefined;
 }
 
-// periodChart opens one of the period charts.
-async function periodChart(i: number) {
-  const [range, userSettings] = await Promise.all([chartRange(), get("user-settings")]);
-  const { id, title, data } = periodCharts[i];
-  return chartResponse(id, title, data(range, userSettings));
+// Each chart's button, in the order they show.
+const charts: {
+  id: string;
+  button: string;
+  title: string;
+  data: (
+    r: Range,
+    u: UserSettings | undefined,
+  ) => Promise<ChartData | undefined> | ChartData | undefined;
+}[] = [
+  { id: "history-chart", button: "history-chart-btn", title: "History", data: historyChart },
+  { id: "average-chart", button: "avg-chart-btn", title: "Average", data: averageChart },
+  {
+    id: "histogram-chart",
+    button: "histogram-chart-btn",
+    title: "Histogram",
+    data: histogramChart,
+  },
+  { id: "bedtime-chart", button: "bedtime-chart-btn", title: "Bedtime", data: bedtimeChart },
+  { id: "sleep-chart", button: "sleep-chart-btn", title: "Sleep", data: sleepChart },
+  { id: "rate-chart", button: "rate-chart-btn", title: "Rate", data: rateChart },
+];
+
+// The histogram covers every entry, not just the chart period.
+async function histogramChart(): Promise<ChartData | undefined> {
+  const entries = await allEntries();
+  const counts: Record<number, number> = {};
+  for (const val of entries?.values ?? []) {
+    const weight = (val?.weight || 0) | 0;
+    if (weight) {
+      counts[weight] = (counts[weight] || 0) + 1;
+    }
+  }
+  const keys = Object.keys(counts)
+    .map(Number)
+    .sort((a, b) => a - b);
+  if (keys.length === 0) return;
+  const labels: string[] = [];
+  const data: number[] = [];
+  for (let i = keys[0]; i <= keys[keys.length - 1]; i++) {
+    labels.push(String(i));
+    data.push(counts[i] ?? 0);
+  }
+  return {
+    kind: "histogram",
+    style: "bar",
+    labels,
+    series: [{ label: "Weight (Count)", values: data, color: red }],
+    left: { min: 0 },
+  };
 }
 
-const getHanders: RouteGetHandler = {
-  get: async () => {
-    const [range, userSettings] = await Promise.all([chartRange(), get("user-settings")]);
-    const data = setupStats(range, userSettings);
-    return layout({
-      main: render(data),
-      scripts: ["/web/js/charts-page.bundle.js"],
-      title: "Charts",
-      cssLinks: ["/web/css/charts.css"],
-    });
-  },
+// So does the history.
+async function historyChart(): Promise<ChartData | undefined> {
+  const entries = await allEntries();
+  if (!entries) return;
+  return {
+    kind: "history",
+    style: "line",
+    labels: entries.dates,
+    series: [{ label: "Weight", values: entries.values.map((x) => x?.weight || null), color: red }],
+  };
+}
 
-  averageChart: () => periodChart(0),
-  rateChart: () => periodChart(1),
-  bedtimeChart: () => periodChart(2),
-  sleepChart: () => periodChart(3),
+const actions: Actions = {
+  // A chart's button opens it above the ones already open, or closes it.
+  async toggleChart({ el }) {
+    const chart = charts.find((x) => x.id === el.dataset.chartId);
+    if (!chart) return;
 
-  async histogramChart() {
-    const entries = await allEntries();
-    const counts: Record<number, number> = {};
-    for (const val of entries?.values ?? []) {
-      const weight = (val?.weight || 0) | 0;
-      if (weight) {
-        counts[weight] = (counts[weight] || 0) + 1;
-      }
+    const open = document.getElementById(chart.id);
+    if (open) {
+      open.remove();
+    } else {
+      const [range, userSettings] = await Promise.all([chartRange(), get("user-settings")]);
+      const data = await chart.data(range, userSettings);
+      await prepend("charts-location", chartHtml(chart.id, chart.title, data));
     }
-    const keys = Object.keys(counts)
-      .map(Number)
-      .sort((a, b) => a - b);
-    if (keys.length === 0) return chartResponse("histogram-chart", "Histogram");
-    const labels: string[] = [];
-    const data: number[] = [];
-    for (let i = keys[0]; i <= keys[keys.length - 1]; i++) {
-      labels.push(String(i));
-      data.push(counts[i] ?? 0);
-    }
-    return chartResponse("histogram-chart", "Histogram", {
-      kind: "histogram",
-      style: "bar",
-      labels,
-      series: [{ label: "Weight (Count)", values: data, color: red }],
-      left: { min: 0 },
-    });
+    mount();
   },
 
-  async historyChart() {
-    const entries = await allEntries();
-    if (!entries) return chartResponse("history-chart", "History");
-    return chartResponse("history-chart", "History", {
-      kind: "history",
-      style: "line",
-      labels: entries.dates,
-      series: [
-        { label: "Weight", values: entries.values.map((x) => x?.weight || null), color: red },
-      ],
-    });
+  // A chart's ×.
+  closeChart({ el }) {
+    el.closest(".chart")?.remove();
+    mount();
   },
-};
 
-const postHandlers: RoutePostHandler = {
   // period saves the chart period, then redraws the stats and whichever of
-  // the period charts are open (htmz skips the sections not on the page).
-  async period({ data }) {
+  // the period charts are open (replace skips the ones not on the page).
+  async period({ data }): Promise<string | undefined> {
     const duration = toNumber(data.duration);
     if (!duration || duration <= 0) {
-      return {
-        status: 200,
-        body: periodHtml(await getChartSettings()),
-        message: "The chart period must be a positive number.",
-      };
+      await replace(periodHtml(await getChartSettings()));
+      return "The chart period must be a positive number.";
     }
     const durationUnit = durationUnits.find((x) => x === data.durationUnit) ?? "month";
     const old = await get("chart-settings");
     await set("chart-settings", { duration, durationUnit, _rev: old?._rev ?? 0 }, false);
     const [range, userSettings] = await Promise.all([chartRange(), get("user-settings")]);
     const { statsData } = setupStats(range, userSettings);
-    return {
-      status: 200,
-      body: html`${statsHtml(statsData)}${periodCharts.map((x) =>
-        chartHtml(x.id, x.title, x.data(range, userSettings)),
-      )}`,
-    };
+    await replace(
+      statsHtml(statsData),
+      ...periodCharts.map((x) => chartHtml(x.id, x.title, x.data(range, userSettings))),
+    );
+    mount();
+    return;
   },
 };
 
-const route: RoutePage = {
-  get: getHanders,
-  post: postHandlers,
-};
-
-export default route;
+export default {
+  async render() {
+    const [range, userSettings] = await Promise.all([chartRange(), get("user-settings")]);
+    return { title: "Charts", main: render(setupStats(range, userSettings)) };
+  },
+  actions,
+} satisfies Page;

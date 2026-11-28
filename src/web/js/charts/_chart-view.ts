@@ -628,8 +628,9 @@ function circles(
 // mount draws the charts added since it last ran, and forgets the ones
 // gone. A chart redrawn with new data (the chart period changed) keeps the
 // part on show, as the native client does. The page's buttons show which
-// charts are open.
-function mount() {
+// charts are open. The charts page (pages/charts.page.ts) calls it after
+// each change to its charts.
+export function mount() {
   const gone = new Map<string, ChartView>();
   for (const [section, view] of views) {
     if (!section.isConnected) {
@@ -647,7 +648,6 @@ function mount() {
   }
   for (const button of document.querySelectorAll<HTMLElement>("[data-chart-id]")) {
     const open = !!document.getElementById(button.dataset.chartId!);
-    delete button.dataset.loading;
     button.classList.toggle("outline", !open);
     button.setAttribute("aria-pressed", String(open));
   }
@@ -656,34 +656,6 @@ function mount() {
 function redrawAll() {
   for (const view of views.values()) view.redraw();
 }
-
-function closeChart(section: Element) {
-  section.remove();
-  mount();
-}
-
-document.addEventListener("click", (e) => {
-  const target = e.target as HTMLElement;
-  const close = target.closest(".chart-close");
-  if (close) {
-    const section = close.closest(".chart");
-    if (section) closeChart(section);
-    return;
-  }
-  // A chart's button closes it when it is open.
-  const button = target.closest<HTMLElement>("[data-chart-id]");
-  if (!button) return;
-  const open = document.getElementById(button.dataset.chartId!);
-  if (open) {
-    e.preventDefault();
-    closeChart(open);
-  } else if (button.dataset.loading) {
-    // Already on its way.
-    e.preventDefault();
-  } else {
-    button.dataset.loading = "1";
-  }
-});
 
 // A touch elsewhere puts away a tooltip a finger left.
 document.addEventListener("pointerdown", (e) => {
@@ -695,10 +667,9 @@ document.addEventListener("pointerdown", (e) => {
   }
 });
 
-// Charts come in by htmz swaps, and a theme change comes back by one too.
-document.addEventListener("hz:completed", () => {
-  mount();
-  redrawAll();
+// The header's theme button sets <html data-theme>.
+new MutationObserver(redrawAll).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ["data-theme"],
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redrawAll);
-mount();

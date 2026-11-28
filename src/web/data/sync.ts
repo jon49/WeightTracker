@@ -1,30 +1,26 @@
-import type { UserSettings } from "./db.js";
-import type { AuthTokens } from "./global-model.js";
-
-const {
-  globalDb: db,
-  db: { get, getMany, setMany, set, update, updatedId },
-  syncQueue: { afterSync },
-} = self.sw;
+// The sync with ImageBase at /api/data, run by the service worker (sw.ts) for
+// every page: it posts the records marked as updated, saves what other
+// devices sent, and clears the marks of what the server saved.
+import { authFetch } from "@jon49/sw/auth.js";
+import { afterSync } from "@jon49/sw/sync-queue.js";
+import { get, getMany, setMany, set, update, updatedId, type UserSettings } from "./db.js";
+import db from "./global-model.js";
 
 const SYNC_URL = "/api/data";
-const REFRESH_URL = "/api/auth/v1/refresh";
+
+export interface SyncResult {
+  status: number;
+}
 
 // sync runs one sync at a time, and none while an account is being deleted
 // (see account.ts).
-export default function sync(): Promise<{ status: number }> {
+export default function sync(): Promise<SyncResult> {
   return afterSync(() => syncNow());
 }
 
 // `uploadMerge` is false on the follow-up sync that uploads merged user
 // settings, so a sync never repeats more than once.
-async function syncNow(uploadMerge = true): Promise<{ status: number }> {
-  let tokens = await db.authTokens();
-  if (!tokens) {
-    await db.setLoggedIn(false);
-    return { status: 401 };
-  }
-
+async function syncNow(uploadMerge = true): Promise<SyncResult> {
   let keys = await db.updated();
   const items = await getMany(keys);
   const data: Data[] = new Array(keys.length);
@@ -36,7 +32,7 @@ async function syncNow(uploadMerge = true): Promise<{ status: number }> {
   const lastSyncedId = (await db.settings()).lastSyncedId ?? 0;
 
   let postData: PostData = { lastSyncedId, data };
-  let res = await withAuth(tokens, (authToken) => postSync(postData, authToken));
+  let res = await postSync(postData);
 
   let newData: ResponseData;
   if (
@@ -164,50 +160,13 @@ function earlierDate(a: string | undefined, b: string | undefined) {
   return a < b ? a : b;
 }
 
-function postSync(body: PostData, authToken: string) {
-  return fetch(SYNC_URL, {
+function postSync(body: PostData) {
+  return authFetch(SYNC_URL, {
     method: "POST",
     body: JSON.stringify(body),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${authToken}`,
-    },
+    headers: { "Content-Type": "application/json" },
     keepalive: true,
-    credentials: "same-origin",
-    mode: "same-origin",
   });
-}
-
-// withAuth sends a request with the auth token. The auth token may be
-// stale (1h TTL by default), so on a 401 it refreshes the token once, saves
-// it, and sends the request again.
-export async function withAuth(
-  tokens: AuthTokens,
-  send: (authToken: string) => Promise<Response>,
-): Promise<Response> {
-  let res = await send(tokens.auth_token);
-  if (res.status !== 401 || !tokens.refresh_token) return res;
-  let refreshed = await refreshAuthToken(tokens.refresh_token);
-  if (!refreshed) return res;
-  await db.setAuthTokens({ ...tokens, auth_token: refreshed });
-  return send(refreshed);
-}
-
-async function refreshAuthToken(refreshToken: string): Promise<string | null> {
-  try {
-    let res = await fetch(REFRESH_URL, {
-      method: "POST",
-      body: JSON.stringify({ refresh_token: refreshToken }),
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      mode: "same-origin",
-    });
-    if (!res.ok) return null;
-    let json = await res.json();
-    return typeof json?.auth_token === "string" ? json.auth_token : null;
-  } catch {
-    return null;
-  }
 }
 
 function parse(value: any) {

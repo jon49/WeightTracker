@@ -30,6 +30,10 @@ async function registerVerified(email: string) {
 
 export interface SyncResult {
   status: number;
+}
+
+export interface ActionResult {
+  failed: boolean;
   messages: string[];
 }
 
@@ -55,6 +59,32 @@ export class User {
   async goto(path: string) {
     await this.page.goto(path);
     await this.page.waitForLoadState("networkidle");
+    // The app shell draws the page (@jon49/web/app/router.js).
+    if (path.startsWith("/web/")) await this.page.locator("#main > *").first().waitFor();
+  }
+
+  // Runs `tap`, then waits for the page's action (`action`, or the first one
+  // to finish) to finish. Returns the toasts it showed, and whether it failed.
+  async tap(action: string | null, tap: () => Promise<void>): Promise<ActionResult> {
+    let done = this.page.evaluate(
+      (action) =>
+        new Promise<ActionResult>((resolve) => {
+          let done = (e: Event) => {
+            let detail = (e as CustomEvent).detail;
+            if (action && detail?.action !== action) return;
+            document.removeEventListener("app:done", done);
+            let messages = Array.from(
+              document.querySelectorAll("#toasts .message"),
+              (x) => x.textContent ?? "",
+            );
+            resolve({ failed: !!detail.failed, messages });
+          };
+          document.addEventListener("app:done", done);
+        }),
+      action,
+    );
+    await tap();
+    return done;
   }
 
   async login() {
@@ -116,50 +146,41 @@ export class User {
 
   // Changes a field on a form that saves on change, and waits for the save.
   async saveField(selector: string, value: string) {
-    let saved = this.page.waitForResponse((x) => x.request().method() === "POST");
     let field = this.page.locator(selector);
-    if (await field.evaluate((x) => x instanceof HTMLSelectElement)) {
-      await field.selectOption(value);
-    } else {
-      await field.fill(value);
-      await field.press("Tab");
-    }
-    expect((await saved).ok()).toBe(true);
-    await this.page.waitForLoadState("networkidle");
+    let { failed, messages } = await this.tap(null, async () => {
+      if (await field.evaluate((x) => x instanceof HTMLSelectElement)) {
+        await field.selectOption(value);
+      } else {
+        await field.fill(value);
+        await field.press("Tab");
+      }
+    });
+    expect(failed, messages.join(" ")).toBe(false);
   }
 
-  // Presses a button that posts, and waits for the answer.
-  async press(selector: string) {
-    let answered = this.page.waitForResponse((x) => x.request().method() === "POST");
-    await this.page.click(selector);
-    expect((await answered).ok()).toBe(true);
-    await this.page.waitForLoadState("networkidle");
+  // Presses a button that runs an action, and waits for it.
+  async press(selector: string): Promise<ActionResult> {
+    let result = await this.tap(null, () => this.page.click(selector));
+    expect(result.failed, result.messages.join(" ")).toBe(false);
+    return result;
   }
 
   // Deletes the account from User Settings (the confirm is accepted);
   // returns the toasts the app showed.
   async deleteAccount(): Promise<string[]> {
     await this.goto("/web/user-settings/edit");
-    let done = this.page.waitForResponse((x) => x.url().includes("handler=deleteAccount"));
-    await this.page.click("#account button:has-text('Delete account')");
-    let doc = await (await done).text();
-    await this.page.waitForLoadState("networkidle");
-    return Array.from(doc.matchAll(/<p class=message>([^<]*)<\/p>/g), (x) => x[1]);
+    let { messages } = await this.tap("deleteAccount", () =>
+      this.page.click("#account button:has-text('Delete account')"),
+    );
+    return messages;
   }
 
+  // Syncs as the sync button does (src/web/app/sync.ts), once the page is
+  // drawn again. 200 when the sync went through, with or without new data
+  // (the worker says 204 for none), else the server's status.
   async sync(): Promise<SyncResult> {
-    return this.page.evaluate(async () => {
-      let res = await fetch("/web/api/sync?handler=force", {
-        method: "POST",
-        headers: { "HF-Request": "true" },
-      });
-      let doc = new DOMParser().parseFromString(await res.text(), "text/html");
-      let messages = Array.from(
-        doc.querySelectorAll("#toasts .message"),
-        (x) => x.textContent ?? "",
-      );
-      return { status: res.status, messages };
-    });
+    let result: SyncResult = await this.page.evaluate(() => (window as any).appSync());
+    return { status: result.status === 204 ? 200 : result.status };
   }
 
   /*** IndexedDB (the app's local data) ***/

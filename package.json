@@ -8,10 +8,10 @@
     "test": "npm run test:unit && npm run e2e",
     "test:unit": "tsx --test 'src/**/*.test.ts'",
     "e2e": "playwright test",
-    "start": "tsx ./node_modules/@jon49/sw/bin/start.ts --env=dev -p 8008 --proxy=/api=http://localhost:4001",
-    "server": "tsx ./node_modules/@jon49/sw/bin/start.ts --env=server --target=./server/public",
+    "start": "vite",
+    "server": "vite build --outDir ../server/public && vite preview --outDir ../server/public --port 8018",
     "start:full": "concurrently -k -n start,server,api -c blue,green,yellow \"npm:start\" \"npm:server\" \"make -C ../ImageBase dev DATA=data/weight ADDRESS=localhost:4001\"",
-    "build": "tsx ./node_modules/@jon49/sw/bin/start.ts --env=prod --target=deploy",
+    "build": "vite build",
     "build:native": "make -C native build",
     "install:native": "make -C native install",
     "test:native": "make -C native test",
@@ -32,6 +32,7 @@
     "concurrently": "^9.2.1",
     "oxfmt": "^0.35.0",
     "tsx": "^4.20.3",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vite": "^8.4.0"
   }
 }

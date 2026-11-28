@@ -31,14 +31,19 @@
   --nc-secondary-contrast: #fff;
 }
 
-/* Theme toggle: the radio rendered inside #theme (see themeView in
- * _layout.html.ts) forces the scheme, which flips every light-dark() value. */
-:root:has(#theme input[value="light"]:checked) {
-  color-scheme: light;
+/* The theme is <html data-theme> (base.css). With no saved theme, #theme
+ * holds a button for each system scheme; show the one that switches away from
+ * what the system is showing. */
+@media (prefers-color-scheme: light) {
+  #theme .theme-system-dark {
+    display: none;
+  }
 }
 
-:root:has(#theme input[value="dark"]:checked) {
-  color-scheme: dark;
+@media (prefers-color-scheme: dark) {
+  #theme .theme-system-light {
+    display: none;
+  }
 }
 
 html {
@@ -215,4 +220,16 @@ nav :where(button, .nc-button) {
     field-sizing: content;
     min-height: calc(2lh + 2 * var(--nc-control-padding-block, 0.5em) + 2px);
   }
+}
+
+/* The Entries table. */
+.entries tr > td:nth-child(3) {
+  text-align: right;
+}
+
+.back-to-top {
+  position: fixed;
+  z-index: 1000;
+  bottom: 1em;
+  opacity: 0.75;
 }

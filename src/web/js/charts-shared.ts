@@ -1,5 +1,5 @@
 import { avg, dateAdd, formatNumber, getPreviousDay, reduceSlice } from "./utils.js";
-import { UserSettings, WeightData } from "../server/db.js";
+import { UserSettings, WeightData } from "../data/db.js";
 
 export { bedtimeSuccess, timeToNumber } from "./charts/_utils.js";
 

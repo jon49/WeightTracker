@@ -49,18 +49,18 @@ test.describe("the theme", () => {
     await a.goto("/web/entries/edit");
     // "light dark": the page follows the system, which is light here.
     expect(await colorScheme(a)).toBe("light dark");
-    await expect(a.page.locator("#theme button")).toHaveText("🌒");
+    await expect(a.page.locator("#theme button:visible")).toHaveText("🌒");
     expect(await a.idb("settings")).toBeUndefined();
 
     // The first press switches to the other scheme.
-    await a.press("#theme button");
+    await a.press("#theme button:visible");
     expect((await a.idb("settings")).theme).toBe("dark");
     expect(await colorScheme(a)).toBe("dark");
 
     await a.goto("/web/charts");
     expect(await colorScheme(a)).toBe("dark");
 
-    await a.press("#theme button");
+    await a.press("#theme button:visible");
     expect((await a.idb("settings")).theme).toBe("light");
     expect(await colorScheme(a)).toBe("light");
   });
@@ -70,9 +70,9 @@ test.describe("the theme", () => {
     await a.page.emulateMedia({ colorScheme: "dark" });
     await a.goto("/web/entries/edit");
     expect(await colorScheme(a)).toBe("light dark");
-    await expect(a.page.locator("#theme button")).toHaveText("🌞");
+    await expect(a.page.locator("#theme button:visible")).toHaveText("🌞");
 
-    await a.press("#theme button");
+    await a.press("#theme button:visible");
     expect((await a.idb("settings")).theme).toBe("light");
     expect(await colorScheme(a)).toBe("light");
   });
@@ -89,19 +89,38 @@ test.describe("syncing", () => {
     await a.saveField("input[name=weight]", "180.4");
     await expect(a.page.locator("#syncCount")).toContainText("(2)");
 
-    let synced = a.page.waitForResponse((x) => x.url().includes("/web/api/sync?handler=force"));
-    await a.page.click("#syncCount");
-    expect(await (await synced).text()).toContain("Synced!");
+    let { messages } = await a.tap("syncNow", () => a.page.click("#syncCount"));
+    expect(messages).toContain("Synced!");
     await expect.poll(() => a.pending()).toEqual([]);
     await a.goto("/web/entries/edit");
     await expect(a.page.locator("#syncCount")).not.toContainText("(");
 
     let a2 = await device(a.email);
-    expect(await a2.sync()).toMatchObject({ status: 200, messages: ["Synced!"] });
+    expect(await a2.sync()).toEqual({ status: 200 });
     expect(await a2.idb(date)).toMatchObject({ date, weight: 180.4 });
     expect(await a2.idb("user-settings")).toMatchObject({ earliestDate: date });
     await a2.goto("/web/entries");
     await expect(a2.page.locator("tbody tr td").nth(1)).toHaveText("180.4");
+  });
+
+  test("the sync button draws the page again with what it brought, and the page goes on working", async ({
+    newUser,
+    device,
+  }) => {
+    let a = await newUser("a");
+    let a2 = await device(a.email);
+    let date = dateString(today());
+    await a2.goto("/web/entries");
+    await expect(a2.page.locator("tbody tr")).toHaveCount(0);
+
+    await a.addEntry("180.4");
+    await a.sync();
+
+    let { messages } = await a2.tap("syncNow", () => a2.page.click("#syncCount"));
+    expect(messages).toContain("Synced!");
+    await expect(a2.page.locator("tbody tr td:first-child")).toHaveText([date]);
+    // The redraw waited for the sync button's action, rather than for itself.
+    await a2.tap("syncNow", () => a2.page.click("#syncCount"));
   });
 
   test("merges user settings changed on two devices, keeping both changes", async ({
