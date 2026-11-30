@@ -56,7 +56,25 @@ export class User {
     return new User(email, context, page);
   }
 
-  async goto(path: string) {
+  // With `link`, moves within the app that's open, by a link, as the app's
+  // own links do: the page isn't loaded again, so what it's running (a sync)
+  // carries on.
+  async goto(path: string, { link = false } = {}) {
+    if (link && new URL(this.page.url()).pathname.startsWith("/web/")) {
+      await this.page.evaluate(
+        (href) =>
+          new Promise<void>((resolve) => {
+            document.addEventListener("app:page", () => resolve(), { once: true });
+            let a = document.createElement("a");
+            a.href = href;
+            document.body.append(a);
+            a.click();
+            a.remove();
+          }),
+        path,
+      );
+      return;
+    }
     await this.page.goto(path);
     await this.page.waitForLoadState("networkidle");
     // The app shell draws the page (@jon49/web/app/router.js).
@@ -167,8 +185,8 @@ export class User {
 
   // Deletes the account from User Settings (the confirm is accepted);
   // returns the toasts the app showed.
-  async deleteAccount(): Promise<string[]> {
-    await this.goto("/web/user-settings/edit");
+  async deleteAccount({ link = false } = {}): Promise<string[]> {
+    await this.goto("/web/user-settings/edit", { link });
     let { messages } = await this.tap("deleteAccount", () =>
       this.page.click("#account button:has-text('Delete account')"),
     );
@@ -177,7 +195,7 @@ export class User {
 
   // Syncs as the sync button does (src/web/app/sync.ts), once the page is
   // drawn again. 200 when the sync went through, with or without new data
-  // (the worker says 204 for none), else the server's status.
+  // (the sync says 204 for none), else the server's status.
   async sync(): Promise<SyncResult> {
     let result: SyncResult = await this.page.evaluate(() => (window as any).appSync());
     return { status: result.status === 204 ? 200 : result.status };

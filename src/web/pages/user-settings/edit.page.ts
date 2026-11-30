@@ -10,7 +10,7 @@ import {
 } from "@jon49/sw/validation.js";
 import { validateObject } from "promise-validation";
 import { loginView } from "../../app/layout.js";
-import { call } from "../../app/worker.js";
+import { clearData, deleteAccount } from "../../data/account.js";
 import * as db from "../../data/db.js";
 import type { UserSettings } from "../../data/db.js";
 import globalDb from "../../data/global-model.js";
@@ -96,7 +96,7 @@ const actions: Actions = {
   },
 
   async deleteAccount() {
-    let status = await call("deleteAccount");
+    let status = await deleteAccount();
     if (status === 401) {
       return "Log in again, then delete your account.";
     }
@@ -113,7 +113,7 @@ const actions: Actions = {
   // Everything on this device goes, and the page shows it (drawn after this
   // action).
   async clearData() {
-    await call("clearData");
+    await clearData();
     refresh();
   },
 };

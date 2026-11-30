@@ -65,7 +65,6 @@ test.describe("deleting your account", () => {
   }) => {
     let a = await newUser("a");
     await a.addEntry("180.4");
-    // setOffline() doesn't reach the service worker's requests; routing does.
     await a.context.route("**/api/auth/v1/delete", (x) => x.abort("internetdisconnected"));
 
     expect(await a.deleteAccount()).toEqual([
@@ -99,7 +98,7 @@ test.describe("deleting your account", () => {
     expect(count(`_user WHERE email = '${a.email}'`)).toBe(0);
   });
 
-  test("waits for a sync in flight, even one started from another page", async ({ newUser }) => {
+  test("waits for a sync in flight, even one started on another page", async ({ newUser }) => {
     let a = await newUser("a");
     await a.addEntry("180.4");
     // Hold the sync at the server for a while, and note when it goes through
@@ -118,11 +117,15 @@ test.describe("deleting your account", () => {
       await route.continue();
     });
 
-    // Both run in the service worker, which every page shares.
-    a.sync().catch(() => {}); // the page navigates away before it answers
+    // Both wait their turn in the page (@jon49/web/app/sync-queue.js), which
+    // a link to Settings doesn't load again.
+    let synced = a.sync();
     await expect.poll(() => syncHeld).toBe(true);
-    expect(await a.deleteAccount()).toEqual(["Your account and its data were deleted."]);
+    expect(await a.deleteAccount({ link: true })).toEqual([
+      "Your account and its data were deleted.",
+    ]);
 
+    expect((await synced).status).toBe(200);
     expect(syncReleased).toBeGreaterThan(0);
     expect(deleteSent).toBeGreaterThanOrEqual(syncReleased);
     expect(await a.entryKeys()).toEqual([]);

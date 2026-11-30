@@ -1,24 +1,23 @@
-// The header's sync button: the service worker syncs (sw.ts), and the button
-// says how it went. When the sync brought new data, the page is drawn again.
+// The header's sync button: it syncs (data/sync.ts) and says how it went. When the sync brought new data, the page is drawn again.
 // The count beside it follows every change.
 import { replace } from "@jon49/web/app/dom.js";
 import { refresh } from "@jon49/web/app/router.js";
 import db from "../data/global-model.js";
 import { loginView, syncCountView } from "./layout.js";
-import { call } from "./worker.js";
+import syncData from "../data/sync.js";
 
 export async function updateSyncCount() {
   await replace(syncCountView(await db.updatedCount()));
 }
 
 async function sync() {
-  let result = await call("sync");
+  let result = await syncData();
   await updateSyncCount();
   return result;
 }
 
-// For the e2e tests (e2e/fixtures.ts): a sync, as the button does, with the
-// worker's result, once the page is drawn again.
+// For the e2e tests (e2e/fixtures.ts): a sync, as the button does, with its
+// result, once the page is drawn again.
 (window as any).appSync = async () => {
   let result = await sync();
   if (result.status === 200) await refresh();

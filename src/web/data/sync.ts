@@ -1,8 +1,7 @@
-// The sync with ImageBase at /api/data, run by the service worker (sw.ts) for
-// every page: it posts the records marked as updated, saves what other
+// The sync with ImageBase at /api/data: it posts the records marked as updated, saves what other
 // devices sent, and clears the marks of what the server saved.
-import { authFetch } from "@jon49/sw/auth.js";
-import { afterSync } from "@jon49/sw/sync-queue.js";
+import { authFetch } from "@jon49/web/app/auth.js";
+import { afterSync } from "@jon49/web/app/sync-queue.js";
 import { get, getMany, setMany, set, update, updatedId, type UserSettings } from "./db.js";
 import db from "./global-model.js";
 
@@ -165,7 +164,6 @@ function postSync(body: PostData) {
     method: "POST",
     body: JSON.stringify(body),
     headers: { "Content-Type": "application/json" },
-    keepalive: true,
   });
 }
 

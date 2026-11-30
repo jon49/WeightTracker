@@ -1,10 +1,10 @@
 // Deleting the user's account, and this device's data. ImageBase's
 // `DELETE /api/auth/v1/delete` removes the account and its sessions, and
 // ImageBase's triggers remove the data it synced (see ../ImageBase README,
-// "Deleting an account"). Both run in the service worker (sw.ts), after any
-// sync in flight from any page, so that sync can't write data back.
-import { authFetch } from "@jon49/sw/auth.js";
-import { afterSync } from "@jon49/sw/sync-queue.js";
+// "Deleting an account"). Both wait for any sync in flight
+// (@jon49/web/app/sync-queue.js), so that sync can't write data back.
+import { authFetch } from "@jon49/web/app/auth.js";
+import { afterSync } from "@jon49/web/app/sync-queue.js";
 import { clear } from "./db.js";
 import db from "./global-model.js";
 

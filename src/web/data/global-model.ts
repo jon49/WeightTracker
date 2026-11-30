@@ -1,4 +1,4 @@
-import { isLoggedIn, setLoggedIn } from "@jon49/sw/auth.js";
+import { isLoggedIn, setLoggedIn } from "@jon49/web/app/auth.js";
 import { Settings, Theme, Updated, get, getMany, update } from "./db.js";
 
 function parseKey(key: unknown): string | number {
@@ -40,7 +40,7 @@ class GlobalDB {
     };
   }
 
-  // The login tokens: @jon49/sw/auth.js.
+  // The login tokens: @jon49/web/app/auth.js.
   setLoggedIn = setLoggedIn;
   isLoggedIn = isLoggedIn;
 
