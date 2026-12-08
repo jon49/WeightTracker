@@ -79,7 +79,7 @@
   color: color-mix(in oklch, var(--nc-text), transparent 40%);
 }
 
-#charts-location:empty::before {
+#chartsLocation:empty::before {
   content: "Choose a chart above.";
   color: color-mix(in oklch, var(--nc-text), transparent 40%);
 }

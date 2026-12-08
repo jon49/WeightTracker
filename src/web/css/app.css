@@ -118,28 +118,12 @@ nav :where(button, .nc-button) {
   --_btn-padding-h: 0.5em;
 }
 
-.inline {
-  display: inline;
-}
-
-.rtl {
-  direction: rtl;
-}
-
 .grid-row-1 {
   grid-row: 1;
 }
 
-.m-0 {
-  margin: 0;
-}
-
 .m-1 {
   margin: 0.25em;
-}
-
-.w-auto {
-  width: auto;
 }
 
 .h-fit-content {

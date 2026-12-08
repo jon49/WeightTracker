@@ -53,7 +53,7 @@ test.describe("the Entry page", () => {
     let a = await guest();
     let date = dateString(today());
     await a.goto(`/web/entries/edit?date=${date}`);
-    await expect(a.page.locator("#wake-up")).toHaveCount(0);
+    await expect(a.page.locator("#wakeUp")).toHaveCount(0);
 
     await a.press("button:has-text('Bedtime')");
     let bedtime = a.page.locator("input[name=bedtime]");
@@ -63,7 +63,7 @@ test.describe("the Entry page", () => {
     // Went to bed two hours ago.
     await a.seed({ [date]: { date, bedtime: timeAgo(120), _rev: 0 } });
     await a.goto(`/web/entries/edit?date=${date}`);
-    await a.press("#wake-up");
+    await a.press("#wakeUp");
     let slept = +(await a.page.locator("input[name=sleep]").inputValue());
     // A minute may tick over between seeding and waking.
     expect(slept).toBeGreaterThanOrEqual(1.98);
@@ -78,7 +78,7 @@ test.describe("the Entry page", () => {
     // waking before the clock reaches it means sleeping past midnight.
     await a.seed({ [date]: { date, bedtime: timeAgo(-10), _rev: 0 } });
     await a.goto(`/web/entries/edit?date=${date}`);
-    await a.press("#wake-up");
+    await a.press("#wakeUp");
     let slept = +(await a.page.locator("input[name=sleep]").inputValue());
     expect(slept).toBeGreaterThanOrEqual(23.8);
     expect(slept).toBeLessThan(24);

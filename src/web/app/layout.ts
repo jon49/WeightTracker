@@ -49,7 +49,7 @@ export function syncCountView(count: number) {
 
 export function loginView() {
   return html`
-    <a id="auth-link" href="/login/">Login</a>
+    <a id="authLink" href="/login/">Login</a>
   `;
 }
 
@@ -69,15 +69,9 @@ export async function headerView() {
         </ul>
         <ul>
             <li>
-                ${themeView(theme)}
-
-                ${syncCountView(updatedCount)}
-
-                ${
+                ${themeView(theme)} ${syncCountView(updatedCount)} ${
                   isLoggedIn
-                    ? html`
-                        <a id="auth-link" href="/login/?logout" role="button" class="nc-button">Logout</a>
-                      `
+                    ? html`<a id="authLink" href="/login/?logout" role="button" class="nc-button">Logout</a>`
                     : loginView()
                 }
             </li>

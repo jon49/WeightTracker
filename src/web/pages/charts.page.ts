@@ -103,7 +103,7 @@ const statsHtml = (statsData: StatsData) => html`
 function periodHtml(chartSettings: ChartSettings) {
   const selected = isSelected(chartSettings.durationUnit);
   return html`
-<form id=chart-period class=chart-period _change=period _submit=period>
+<form id=chartPeriod class=chart-period _change=period _submit=period>
     <input name=duration type=number min=0 step=any required aria-label="Chart period"
         value="${formatNumber(chartSettings.duration)}">
     <select name=durationUnit aria-label="Chart period unit">
@@ -116,10 +116,10 @@ function periodHtml(chartSettings: ChartSettings) {
 
 // The charts drawn over the chart period, which a change to it redraws.
 const periodCharts = [
-  { id: "average-chart", title: "Average", data: averageChart },
-  { id: "rate-chart", title: "Rate", data: rateChart },
-  { id: "bedtime-chart", title: "Bedtime", data: bedtimeChart },
-  { id: "sleep-chart", title: "Sleep", data: sleepChart },
+  { id: "averageChart", title: "Average", data: averageChart },
+  { id: "rateChart", title: "Rate", data: rateChart },
+  { id: "bedtimeChart", title: "Bedtime", data: bedtimeChart },
+  { id: "sleepChart", title: "Sleep", data: sleepChart },
 ];
 
 type Range = Awaited<ReturnType<typeof chartRange>>;
@@ -268,14 +268,14 @@ ${statsHtml(statsData)}
 <h3>Chart period</h3>
 ${periodHtml(chartSettings)}
 
-<div id=create-chart class="flex m-1">
+<div class="flex m-1">
     ${charts.map(
       (x) =>
-        html`<button type=button id=${x.button} class="nc-button outline" aria-pressed=false data-chart-id=${x.id} _click=toggleChart>${x.title}</button>`,
+        html`<button type=button id=${x.id}Button class="nc-button outline" aria-pressed=false data-chart-id=${x.id} _click=toggleChart>${x.title}</button>`,
     )}
 </div>
 
-<div id=charts-location></div>
+<div id=chartsLocation></div>
 `;
 
 // setupStats works out the stats from the entries over the chart period.
@@ -337,27 +337,22 @@ interface StatsData {
   weight: string | undefined;
 }
 
-// Each chart's button, in the order they show.
+// Each chart's button (its id is the chart's, then Button), in the order they
+// show.
 const charts: {
   id: string;
-  button: string;
   title: string;
   data: (
     r: Range,
     u: UserSettings | undefined,
   ) => Promise<ChartData | undefined> | ChartData | undefined;
 }[] = [
-  { id: "history-chart", button: "history-chart-btn", title: "History", data: historyChart },
-  { id: "average-chart", button: "avg-chart-btn", title: "Average", data: averageChart },
-  {
-    id: "histogram-chart",
-    button: "histogram-chart-btn",
-    title: "Histogram",
-    data: histogramChart,
-  },
-  { id: "bedtime-chart", button: "bedtime-chart-btn", title: "Bedtime", data: bedtimeChart },
-  { id: "sleep-chart", button: "sleep-chart-btn", title: "Sleep", data: sleepChart },
-  { id: "rate-chart", button: "rate-chart-btn", title: "Rate", data: rateChart },
+  { id: "historyChart", title: "History", data: historyChart },
+  { id: "averageChart", title: "Average", data: averageChart },
+  { id: "histogramChart", title: "Histogram", data: histogramChart },
+  { id: "bedtimeChart", title: "Bedtime", data: bedtimeChart },
+  { id: "sleepChart", title: "Sleep", data: sleepChart },
+  { id: "rateChart", title: "Rate", data: rateChart },
 ];
 
 // The histogram covers every entry, not just the chart period.
@@ -413,7 +408,7 @@ const actions: Actions = {
     } else {
       const [range, userSettings] = await Promise.all([chartRange(), get("user-settings")]);
       const data = await chart.data(range, userSettings);
-      await prepend("charts-location", chartHtml(chart.id, chart.title, data));
+      await prepend("chartsLocation", chartHtml(chart.id, chart.title, data));
     }
     mount();
   },

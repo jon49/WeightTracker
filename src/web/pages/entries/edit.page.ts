@@ -86,13 +86,11 @@ function getWakeUp(bedtime: string | undefined, sleep: number | undefined) {
     ? null
     : !sleep
       ? html`
-          <button id="wake-up" type="button" class="h-fit-content self-center" _click="wakeUp">
-            Wake Up
-          </button>
+          <button id="wakeUp" type="button" class="h-fit-content self-center" _click="wakeUp">Wake Up</button>
         `
       : html`
         <label>Hours Slept
-            <input id=wake-up-time name=sleep type=number step=any value="${sleep}">
+            <input name=sleep type=number step=any value="${sleep}">
         </label>`;
 }
 
@@ -115,7 +113,6 @@ const weightDataValidator = {
   sleep: maybe(createPositiveNumber("Sleep")),
   waist: maybe(createPositiveNumber("Waist")),
   comments: maybe(createStringInfinity("Comments")),
-  wakeUpTime: maybe(createTimeString("Wake Up Time")),
   _rev: createPositiveWholeNumber("Revision"),
 };
 

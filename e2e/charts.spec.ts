@@ -29,9 +29,10 @@ async function seedWeeks(user: User) {
 
 type Chart = ReturnType<User["page"]["locator"]>;
 
-// Opens a chart from its button: the button shows it open, and the chart
-// comes in.
-async function openChart(user: User, button: string, chart: string) {
+// Opens a chart from its button (#historyChartButton for #historyChart): the
+// button shows it open, and the chart comes in.
+async function openChart(user: User, chart: string) {
+  let button = `${chart}Button`;
   await user.page.click(`#${button}`);
   await expect(user.page.locator(`#${button}`)).toHaveAttribute("aria-pressed", "true");
   let section = user.page.locator(`#${chart}`);
@@ -111,14 +112,14 @@ test.describe("the Charts page", () => {
     let dates = await seedWeeks(a);
     let weeks = 11;
     await a.goto("/web/charts");
-    await expect(a.page.locator("#charts-location")).toBeEmpty();
+    await expect(a.page.locator("#chartsLocation")).toBeEmpty();
 
-    let history = await openChart(a, "history-chart-btn", "history-chart");
+    let history = await openChart(a, "historyChart");
     expect(await values(history, "Weight")).toHaveLength(dates.length);
     await expect(history.locator(".legend li")).toHaveText(["Weight"]);
     await expect.poll(() => inked(history)).toBeGreaterThan(1000);
 
-    let average = await openChart(a, "avg-chart-btn", "average-chart");
+    let average = await openChart(a, "averageChart");
     await expect(average.locator(".legend li")).toHaveText(["Max", "Average", "Min"]);
     let averages = await values(average, "Average");
     expect(averages).toHaveLength(weeks);
@@ -127,25 +128,25 @@ test.describe("the Charts page", () => {
     expect(await values(average, "Max")).toEqual(averages);
     // Charts come in above the ones already open.
     expect(
-      await a.page.locator("#charts-location > section").evaluateAll((xs) => xs.map((x) => x.id)),
-    ).toEqual(["average-chart", "history-chart"]);
+      await a.page.locator("#chartsLocation > section").evaluateAll((xs) => xs.map((x) => x.id)),
+    ).toEqual(["averageChart", "historyChart"]);
 
-    let histogram = await openChart(a, "histogram-chart-btn", "histogram-chart");
+    let histogram = await openChart(a, "histogramChart");
     let counts = await chartData(histogram);
     expect(counts.labels).toEqual(Array.from({ length: weeks }, (_, i) => String(180 + i)));
     // A full week at 181; this week has a day per day so far.
     expect(counts.series[0].values[1]).toBe(7);
     expect(counts.series[0].values[0]).toBe(new Date().getDay() + 1);
 
-    let bedtime = await openChart(a, "bedtime-chart-btn", "bedtime-chart");
+    let bedtime = await openChart(a, "bedtimeChart");
     expect(await values(bedtime, "Bedtime Success")).toEqual(Array(weeks).fill(1));
     expect(await values(bedtime, "Standard Deviation")).toEqual([]);
 
-    let sleep = await openChart(a, "sleep-chart-btn", "sleep-chart");
+    let sleep = await openChart(a, "sleepChart");
     expect(await values(sleep, "Average Sleep for Week")).toEqual(Array(weeks).fill(7.5));
     expect(await values(sleep, "Standard Deviation")).toEqual([]);
 
-    let rate = await openChart(a, "rate-chart-btn", "rate-chart");
+    let rate = await openChart(a, "rateChart");
     expect(await values(rate, "Weight Lost")).toEqual(Array(weeks - 1).fill(-1));
     expect(await values(rate, "Weight Gained")).toEqual([]);
     expect(new Set(await values(rate, "Overall Weight Change"))).toEqual(new Set([-1]));
@@ -160,7 +161,7 @@ test.describe("the Charts page", () => {
     await seedWeeks(a);
     let sunday = dateString(thisSunday());
     await a.goto("/web/charts");
-    let average = await openChart(a, "avg-chart-btn", "average-chart");
+    let average = await openChart(a, "averageChart");
     let canvas = average.locator("canvas");
     let readout = average.locator(".chart-readout");
 
@@ -181,7 +182,7 @@ test.describe("the Charts page", () => {
     await seedWeeks(a);
     let sunday = thisSunday();
     await a.goto("/web/charts");
-    let average = await openChart(a, "avg-chart-btn", "average-chart");
+    let average = await openChart(a, "averageChart");
     let first = (await chartData(average)).labels[0];
     let from = average.locator(".chart-from");
     let to = average.locator(".chart-to");
@@ -216,17 +217,17 @@ test.describe("the Charts page", () => {
     let a = await guest();
     await seedWeeks(a);
     await a.goto("/web/charts");
-    let button = a.page.locator("#history-chart-btn");
+    let button = a.page.locator("#historyChartButton");
     await expect(button).toHaveAttribute("aria-pressed", "false");
 
-    await openChart(a, "history-chart-btn", "history-chart");
+    await openChart(a, "historyChart");
     await button.click();
-    await expect(a.page.locator("#history-chart")).toHaveCount(0);
+    await expect(a.page.locator("#historyChart")).toHaveCount(0);
     await expect(button).toHaveAttribute("aria-pressed", "false");
 
-    let history = await openChart(a, "history-chart-btn", "history-chart");
+    let history = await openChart(a, "historyChart");
     await history.getByRole("button", { name: "Close the History chart" }).click();
-    await expect(a.page.locator("#history-chart")).toHaveCount(0);
+    await expect(a.page.locator("#historyChart")).toHaveCount(0);
     await expect(button).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -234,11 +235,8 @@ test.describe("the Charts page", () => {
     let a = await guest();
     await a.goto("/web/charts");
     await expect(a.page.locator(".stats dd").first()).toHaveText("—");
-    for (let [button, chart] of [
-      ["history-chart-btn", "history-chart"],
-      ["histogram-chart-btn", "histogram-chart"],
-    ]) {
-      let section = await openChart(a, button, chart);
+    for (let chart of ["historyChart", "histogramChart"]) {
+      let section = await openChart(a, chart);
       await expect(section.locator(".chart-empty")).toHaveText(
         "Not enough data for this chart yet.",
       );
@@ -252,8 +250,8 @@ test.describe("the Charts page", () => {
     await a.goto("/web/charts");
     await expect(a.page.locator("input[name=duration]")).toHaveValue("9");
     await expect(a.page.locator("select[name=durationUnit]")).toHaveValue("month");
-    let average = await openChart(a, "avg-chart-btn", "average-chart");
-    let history = await openChart(a, "history-chart-btn", "history-chart");
+    let average = await openChart(a, "averageChart");
+    let history = await openChart(a, "historyChart");
     expect(await values(average, "Average")).toHaveLength(11);
     // Zoomed in on the last two weeks.
     let sunday = dateString(thisSunday());
@@ -271,13 +269,13 @@ test.describe("the Charts page", () => {
     // three before it. The charts stay where they were, and open.
     await expect.poll(() => values(average, "Average")).toEqual([183, 182, 181, 180]);
     expect(
-      await a.page.locator("#charts-location > .chart").evaluateAll((xs) => xs.map((x) => x.id)),
-    ).toEqual(["history-chart", "average-chart"]);
+      await a.page.locator("#chartsLocation > .chart").evaluateAll((xs) => xs.map((x) => x.id)),
+    ).toEqual(["historyChart", "averageChart"]);
     await expect(history.locator("canvas")).toHaveCount(1);
     // Still zoomed in on the same weeks.
     await expect(average.locator(".chart-from")).toHaveValue(lastWeek);
     await expect(average.locator(".chart-to")).toHaveValue(sunday);
-    await expect(a.page.locator("#avg-chart-btn")).toHaveAttribute("aria-pressed", "true");
+    await expect(a.page.locator("#averageChartButton")).toHaveAttribute("aria-pressed", "true");
     await expect(a.page.locator("#stats dd").first()).toHaveText("180.00");
 
     // And it's kept.

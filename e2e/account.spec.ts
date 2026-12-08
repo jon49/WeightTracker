@@ -17,7 +17,7 @@ test.describe("deleting your account", () => {
 
     expect(count(`_user WHERE hex(id) = '${id}'`)).toBe(0);
     expect(count(`user_data WHERE hex(user) = '${id}'`)).toBe(0);
-    await expect(a.page.locator("#auth-link")).toHaveText("Login");
+    await expect(a.page.locator("#authLink")).toHaveText("Login");
     await expect(a.page.locator("#account")).toBeEmpty();
     expect(await a.idb("auth_token")).toBeFalsy();
     expect(await a.idb("refresh_token")).toBeFalsy();
@@ -57,7 +57,7 @@ test.describe("deleting your account", () => {
     expect(await a2.idb("auth_token")).toBeFalsy();
     expect(await a2.entryKeys()).toHaveLength(1);
     await a2.goto("/web/entries/edit");
-    await expect(a2.page.locator("#auth-link")).toHaveText("Login");
+    await expect(a2.page.locator("#authLink")).toHaveText("Login");
   });
 
   test("when the server can't be reached, keeps the account and this device's data", async ({
