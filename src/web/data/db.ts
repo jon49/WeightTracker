@@ -1,4 +1,12 @@
-import { get as get1, getMany, setMany, set as set1, update as update1, clear } from "idb-keyval";
+import {
+  get as get1,
+  getMany,
+  setMany,
+  set as set1,
+  update as update1,
+  clear,
+  entries,
+} from "idb-keyval";
 
 // What the header's theme button saved; "neither" (or nothing) follows the
 // system's.
@@ -56,7 +64,7 @@ interface DBAccessors {
   settings: Settings;
 }
 
-export { update, set, get, getMany, setMany, clear, updatedId };
+export { update, set, get, getMany, setMany, clear, entries, updatedId };
 
 export interface WeightData extends Revision {
   date: string;

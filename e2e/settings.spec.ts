@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect, type User } from "./fixtures.js";
 import { dateString, today } from "./dates.js";
 
@@ -25,6 +26,27 @@ test.describe("User Settings", () => {
     await expect(a.page.locator("input[name=height]")).toHaveValue("70");
     await expect(a.page.locator("input[name=goalWeight]")).toHaveValue("170.5");
     await expect(a.page.locator("input[name=bedtime]")).toHaveValue("22:15");
+  });
+
+  test("downloads the data that syncs as JSON", async ({ guest }) => {
+    let a = await guest();
+    let date = dateString(today());
+    let entry = { date, weight: 180, _rev: 0 };
+    let settings = { earliestDate: date, height: 70, _rev: 0 };
+    await a.seed({ [date]: entry, "user-settings": settings });
+    await a.goto("/web/user-settings/edit");
+
+    let [download] = await Promise.all([
+      a.page.waitForEvent("download"),
+      a.press("button:has-text('Download data as JSON')"),
+    ]);
+
+    expect(download.suggestedFilename()).toBe(`weight-data-${date}.json`);
+    // The theme and other local-only settings are left out.
+    expect(JSON.parse(await readFile(await download.path(), "utf8"))).toEqual({
+      [date]: entry,
+      "user-settings": settings,
+    });
   });
 
   test("clears all the data on this device", async ({ guest }) => {

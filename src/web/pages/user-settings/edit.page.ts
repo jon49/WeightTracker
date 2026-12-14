@@ -14,7 +14,7 @@ import { clearData, deleteAccount } from "../../data/account.js";
 import * as db from "../../data/db.js";
 import type { UserSettings } from "../../data/db.js";
 import globalDb from "../../data/global-model.js";
-import { formatNumber } from "../../js/utils.js";
+import { dateToString, formatNumber } from "../../js/utils.js";
 
 async function render() {
   let [userSettings, loggedIn] = await Promise.all([
@@ -26,6 +26,7 @@ async function render() {
   return html`
 <h2>User Settings</h2>
 
+<p><button type=button _click=downloadData>Download data as JSON</button></p>
 <p><button type=button _click=clearData>Clear All Data</button></p>
 
 <form _change=userSettings _submit=userSettings>
@@ -83,7 +84,26 @@ const userSettingsValidator = {
   bedtime: maybe(createTimeString("Bedtime")),
 };
 
+// downloadData saves what syncs (the entries, by date, and the settings with a
+// _rev) as a JSON file, keyed as IndexedDB keys them.
+async function downloadData() {
+  let data: Record<string, unknown> = {};
+  for (let [k, v] of await db.entries()) {
+    if (!v || typeof v !== "object" || !("_rev" in v)) continue;
+    data[Array.isArray(k) ? JSON.stringify(k) : String(k)] = v;
+  }
+  let json = JSON.stringify(data, null, 2);
+  let url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  let a = document.createElement("a");
+  a.href = url;
+  a.download = `weight-data-${dateToString(new Date())}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1e3);
+}
+
 const actions: Actions = {
+  downloadData,
+
   async userSettings({ data }) {
     let o = await validateObject(data, userSettingsValidator);
     let original = await db.get("user-settings");
