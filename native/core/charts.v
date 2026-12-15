@@ -100,7 +100,6 @@ pub fn (s &Store) chart(kind ChartKind, now Date) ?ChartData {
 const red = u32(0xff6384)
 const green = u32(0x63ff83)
 const blue = u32(0x6391ff)
-const dark_green = u32(0x00c800)
 
 fn weight_of(e Entry) f64 {
 	return e.weight
@@ -350,7 +349,6 @@ fn (s &Store) bedtime_chart(now Date) ?ChartData {
 	}
 	return ChartData{
 		kind:   .bedtime
-		style:  .bar
 		labels: labels
 		series: [
 			Series{
@@ -361,7 +359,7 @@ fn (s &Store) bedtime_chart(now Date) ?ChartData {
 			Series{
 				label:      'Standard Deviation'
 				values:     spread
-				color:      dark_green
+				color:      green
 				right_axis: true
 			},
 		]

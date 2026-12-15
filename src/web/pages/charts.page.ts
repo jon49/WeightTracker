@@ -72,7 +72,6 @@ function byWeek(dates: string[], values: (WeightData | undefined)[]) {
 const red = "#ff6384";
 const green = "#63ff83";
 const blue = "#6391ff";
-const darkGreen = "#00c800";
 const orange = "#ff9f40";
 
 // stats lists the stats cards in the order the native client shows them.
@@ -209,14 +208,14 @@ function bedtimeChart(
   if (weeks.length === 0) return;
   return {
     kind: "bedtime",
-    style: "bar",
+    style: "line",
     labels: weeks.map((x) => x.date),
     series: [
       { label: "Bedtime Success", values: weeks.map((x) => x.success), color: red },
       {
         label: "Standard Deviation",
         values: weeks.map((x) => x.std),
-        color: darkGreen,
+        color: green,
         rightAxis: true,
       },
     ],
