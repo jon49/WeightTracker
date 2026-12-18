@@ -59,8 +59,8 @@ function getEntryForm(o: WeightData) {
 <input name=_rev type=hidden value=${_rev}>
 
 <div class="grid">
-${getWakeUp(bedtime, sleep)}
-${getBedtime(bedtime)}
+${wakeUpView(bedtime, sleep)}
+${bedtimeView(bedtime)}
 </div>
 
 <div class="grid">
@@ -81,7 +81,10 @@ ${getBedtime(bedtime)}
 </form>`;
 }
 
-function getWakeUp(bedtime: string | undefined, sleep: number | undefined) {
+// The Wake Up button and the Hours Slept field share the id wakeUp, and the
+// Bedtime button and field share bedtime, so replace() can swap one for the
+// other. There's no wakeUp before bedtime.
+function wakeUpView(bedtime: string | undefined, sleep: number | undefined) {
   return !bedtime
     ? null
     : !sleep
@@ -89,19 +92,19 @@ function getWakeUp(bedtime: string | undefined, sleep: number | undefined) {
           <button id="wakeUp" type="button" class="h-fit-content self-center" _click="wakeUp">Wake Up</button>
         `
       : html`
-        <label>Hours Slept
+        <label id=wakeUp>Hours Slept
             <input name=sleep type=number step=any value="${sleep}">
         </label>`;
 }
 
-function getBedtime(bedtime: string | undefined) {
+function bedtimeView(bedtime: string | undefined) {
   if (!bedtime) {
     return html`
-      <button type="button" _click="startSleep">Bedtime</button>
+      <button id=bedtime type="button" _click="startSleep">Bedtime</button>
     `;
   }
   return html`
-    <label class="grid-row-1">Bedtime${bedtime?.endsWith("M") ? ` (${bedtime})` : ""}
+    <label id=bedtime class="grid-row-1">Bedtime${bedtime?.endsWith("M") ? ` (${bedtime})` : ""}
         <input name=bedtime type=time value="${bedtime}">
     </label>`;
 }
@@ -143,6 +146,17 @@ const actions: Actions = {
       },
       shouldSyncUserSettings,
     );
+
+    // A cleared bedtime or hours slept brings back its button (with no
+    // bedtime, the hours slept go too: cleanWeightData). Only the empty ones
+    // are drawn again, so a field that's kept keeps its focus.
+    let views = [];
+    if (!o.bedtime) views.push(bedtimeView(o.bedtime));
+    if (!o.sleep)
+      views.push(wakeUpView(o.bedtime, o.sleep) ?? html`<template id=wakeUp></template>`);
+    if (views.length) await replace(...views);
+
+    return "Saved!";
   },
 
   async startSleep({ data }) {

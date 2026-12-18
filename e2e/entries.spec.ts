@@ -9,7 +9,7 @@ test.describe("the Entry page", () => {
     let date = dateString(addDays(today(), -3));
     await a.goto(`/web/entries/edit?date=${date}`);
 
-    await a.saveField("input[name=weight]", "180.4");
+    expect(await a.saveField("input[name=weight]", "180.4")).toEqual(["Saved!"]);
     await a.saveField("input[name=waist]", "90");
     await a.saveField("textarea[name=comments]", "first\nsecond");
 
@@ -69,6 +69,32 @@ test.describe("the Entry page", () => {
     expect(slept).toBeGreaterThanOrEqual(1.98);
     expect(slept).toBeLessThanOrEqual(2.05);
     expect((await a.idb(date)).sleep).toBe(slept);
+  });
+
+  test("brings back the Wake Up and Bedtime buttons when their fields are cleared", async ({
+    guest,
+  }) => {
+    let a = await guest();
+    let date = dateString(today());
+    await a.seed({ [date]: { date, bedtime: "22:30", sleep: 7.5, weight: 180, _rev: 0 } });
+    await a.goto(`/web/entries/edit?date=${date}`);
+
+    await a.saveField("input[name=sleep]", "");
+    await expect(a.page.locator("button#wakeUp")).toBeVisible();
+    await expect(a.page.locator("input[name=sleep]")).toHaveCount(0);
+    expect(await a.idb(date)).toEqual({ date, bedtime: "22:30", weight: 180, _rev: 0 });
+
+    // Filling a time field fires its change itself; the field is gone after.
+    await a.tap("save", () => a.page.fill("input[name=bedtime]", ""));
+    await expect(a.page.locator("button#bedtime")).toBeVisible();
+    await expect(a.page.locator("#wakeUp")).toHaveCount(0);
+    expect(await a.idb(date)).toEqual({ date, weight: 180, _rev: 0 });
+
+    // Without the hours slept or bedtime fields, a save keeps the buttons.
+    await a.saveField("input[name=weight]", "181");
+    await expect(a.page.locator("button#bedtime")).toBeVisible();
+    await a.press("#bedtime");
+    await expect(a.page.locator("input[name=bedtime]")).toHaveValue(/^\d\d:\d\d$/);
   });
 
   test("counts sleep across midnight", async ({ guest }) => {

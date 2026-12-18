@@ -87,14 +87,15 @@ export class User {
     let done = this.page.evaluate(
       (action) =>
         new Promise<ActionResult>((resolve) => {
+          // A toast from an earlier action can still be showing.
+          let earlier = new Set(document.querySelectorAll("#toasts .message"));
           let done = (e: Event) => {
             let detail = (e as CustomEvent).detail;
             if (action && detail?.action !== action) return;
             document.removeEventListener("app:done", done);
-            let messages = Array.from(
-              document.querySelectorAll("#toasts .message"),
-              (x) => x.textContent ?? "",
-            );
+            let messages = Array.from(document.querySelectorAll("#toasts .message"))
+              .filter((x) => !earlier.has(x))
+              .map((x) => x.textContent ?? "");
             resolve({ failed: !!detail.failed, messages });
           };
           document.addEventListener("app:done", done);
@@ -163,7 +164,7 @@ export class User {
   }
 
   // Changes a field on a form that saves on change, and waits for the save.
-  async saveField(selector: string, value: string) {
+  async saveField(selector: string, value: string): Promise<string[]> {
     let field = this.page.locator(selector);
     let { failed, messages } = await this.tap(null, async () => {
       if (await field.evaluate((x) => x instanceof HTMLSelectElement)) {
@@ -174,6 +175,7 @@ export class User {
       }
     });
     expect(failed, messages.join(" ")).toBe(false);
+    return messages;
   }
 
   // Presses a button that runs an action, and waits for it.
