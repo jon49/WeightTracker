@@ -58,12 +58,14 @@ test.describe("the Entry page", () => {
     await a.press("button:has-text('Bedtime')");
     let bedtime = a.page.locator("input[name=bedtime]");
     await expect(bedtime).toHaveValue(/^\d\d:\d\d$/);
+    await expect(bedtime).not.toBeFocused();
     expect((await a.idb(date)).bedtime).toBe(await bedtime.inputValue());
 
     // Went to bed two hours ago.
     await a.seed({ [date]: { date, bedtime: timeAgo(120), _rev: 0 } });
     await a.goto(`/web/entries/edit?date=${date}`);
     await a.press("#wakeUp");
+    await expect(a.page.locator("input[name=sleep]")).not.toBeFocused();
     let slept = +(await a.page.locator("input[name=sleep]").inputValue());
     // A minute may tick over between seeding and waking.
     expect(slept).toBeGreaterThanOrEqual(1.98);
@@ -105,6 +107,7 @@ test.describe("the Entry page", () => {
     await a.seed({ [date]: { date, bedtime: timeAgo(-10), _rev: 0 } });
     await a.goto(`/web/entries/edit?date=${date}`);
     await a.press("#wakeUp");
+    await expect(a.page.locator("input[name=sleep]")).not.toBeFocused();
     let slept = +(await a.page.locator("input[name=sleep]").inputValue());
     expect(slept).toBeGreaterThanOrEqual(23.8);
     expect(slept).toBeLessThan(24);

@@ -109,6 +109,14 @@ function bedtimeView(bedtime: string | undefined) {
     </label>`;
 }
 
+// The Bedtime and Wake Up buttons' click is the change, so the field that
+// takes the button's place isn't focused: replace() would give the focus to
+// the new label of the button's id, and the label to its input.
+function replaceUnfocused(...views: unknown[]) {
+  (document.activeElement as HTMLElement | null)?.blur();
+  return replace(...views);
+}
+
 const weightDataValidator = {
   ...dateValidator,
   weight: maybe(createPositiveNumber("Weight")),
@@ -170,7 +178,7 @@ const actions: Actions = {
     dbData.bedtime = now;
     cleanWeightData(dbData);
     await db.set(dbData.date, dbData);
-    await replace(getEntryForm(dbData));
+    await replaceUnfocused(getEntryForm(dbData));
   },
 
   async wakeUp({ data }) {
@@ -190,7 +198,7 @@ const actions: Actions = {
     }
     cleanWeightData(o);
     await db.set(o.date, o);
-    await replace(getEntryForm(o));
+    await replaceUnfocused(getEntryForm(o));
   },
 };
 
